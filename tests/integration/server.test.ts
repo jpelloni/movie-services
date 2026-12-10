@@ -8,16 +8,19 @@ afterEach(() => children.splice(0).forEach((c) => c.kill("SIGKILL")));
 
 function startServer(port: number) {
   const child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
-    env: { ...process.env, PORT: String(port), LOG_LEVEL: "info", RATINGS_ENABLED: "false" },
+    env: { ...process.env, PORT: String(port), LOG_LEVEL: "info", RATINGS_LINKS_PATH: "" },
   });
   children.push(child);
   let output = "";
   child.stdout?.on("data", (d) => (output += d));
   child.stderr?.on("data", (d) => (output += d));
-  const exited = new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
+  const exited = new Promise<number | string | null>((resolve) => child.on("exit", (code, signal) => resolve(code ?? signal)));
   const waitFor = async (text: string) => {
     while (!output.includes(text)) {
-      if (child.exitCode !== null) throw new Error(`server exited early:\n${output}`);
+      // A child killed by a signal has exitCode null and signalCode set; fail fast either way.
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error(`server exited early (code ${child.exitCode}, signal ${child.signalCode}):\n${output}`);
+      }
       await new Promise((r) => setTimeout(r, 100));
     }
   };
@@ -47,7 +50,8 @@ describe("server entrypoint", () => {
     }
   }, 60_000);
 
-  it("ignores a second signal while draining in-flight requests, then exits cleanly", async () => {
+  // POSIX signal semantics: on Windows, kill() terminates the child instead of delivering SIGTERM.
+  it.skipIf(process.platform === "win32")("ignores a second signal while draining in-flight requests, then exits cleanly", async () => {
     const port = await freePort();
     const server = startServer(port);
     await server.waitFor("Movie API listening");

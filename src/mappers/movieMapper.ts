@@ -7,7 +7,9 @@ export interface Money {
 }
 
 export interface MovieSummaryDto {
-  imdbId: string;
+  /** Identifier for GET /movies/{movieId}. */
+  movieId: number;
+  imdbId: string | null;
   title: string;
   genres: string[];
   releaseDate: string | null;
@@ -15,7 +17,6 @@ export interface MovieSummaryDto {
 }
 
 export interface MovieDetailsDto extends MovieSummaryDto {
-  movieId: number;
   description: string | null;
   runtime: number | null;
   averageRating: number | null;
@@ -33,6 +34,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function toMovieSummary(movie: Movie): MovieSummaryDto {
   return {
+    movieId: movie.movieId,
     imdbId: movie.imdbId,
     title: movie.title,
     genres: movie.genres.map((g) => g.name),
@@ -43,7 +45,6 @@ export function toMovieSummary(movie: Movie): MovieSummaryDto {
 
 export function toMovieDetails(movie: Movie, ratings: RatingSummary): MovieDetailsDto {
   return {
-    movieId: movie.movieId,
     ...toMovieSummary(movie),
     description: movie.overview,
     runtime: movie.runtime,

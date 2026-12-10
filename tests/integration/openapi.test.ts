@@ -12,7 +12,7 @@ const addFormats = addFormatsModule.default.default ?? addFormatsModule.default;
 
 let container: Container;
 beforeAll(async () => {
-  container = await createContainer(loadConfig({ ...process.env, LOG_LEVEL: "silent" }));
+  container = await createContainer(loadConfig({ ...process.env, LOG_LEVEL: "silent", RATINGS_LINKS_PATH: "" }));
 });
 afterAll(async () => {
   await container?.close();
@@ -69,7 +69,9 @@ describe("responses match the OpenAPI document", () => {
     ["/movies/year/abcd", "/movies/year/{year}", 400],
     ["/movies/genre/Science%20Fiction?page=2", "/movies/genre/{genre}", 200],
     ["/movies/genre/NotAGenre", "/movies/genre/{genre}", 200],
+    ["/movies?page=100001", "/movies", 400],
     ["/health", "/health", 200],
+    ["/ready", "/ready", 200],
   ];
 
   it.each(cases)("GET %s → %s %i", async (url, specPath, status) => {
@@ -79,7 +81,7 @@ describe("responses match the OpenAPI document", () => {
 
   it("documents every route the app serves", () => {
     expect(Object.keys(openApiDocument.paths).sort()).toEqual(
-      ["/health", "/movies", "/movies/{movieId}", "/movies/genre/{genre}", "/movies/year/{year}"].sort(),
+      ["/health", "/ready", "/movies", "/movies/{movieId}", "/movies/genre/{genre}", "/movies/year/{year}"].sort(),
     );
   });
 });

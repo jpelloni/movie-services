@@ -1,18 +1,22 @@
 import path from "node:path";
 import { z } from "zod";
 
+const optionalPath = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() !== "" ? v.trim() : undefined));
+
 const ConfigSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   MOVIES_DB_PATH: z.string().min(1).default("db/movies.db"),
   RATINGS_DB_PATH: z.string().min(1).default("db/ratings.db"),
-  /** SQLite page cache per connection, in KiB. Large enough to hold the DBs in memory after first read. */
-  SQLITE_CACHE_KB: z.coerce.number().int().nonnegative().default(65536),
   /**
-   * ratings.movieId appears to use MovieLens ids while movies.movieId uses TMDB ids, so joining
-   * them attaches ratings to the wrong films. Off by default until an id mapping is available.
+   * MovieLens links CSV (movieId,imdbId,tmdbId) from the same release as the ratings data.
+   * Ratings are served only when this is set, because ratings.movieId is a MovieLens ID and
+   * cannot be joined to movies.movieId (a TMDB ID) directly.
    */
-  RATINGS_ENABLED: z.stringbool().default(false),
+  RATINGS_LINKS_PATH: optionalPath,
   PAGE_SIZE: z.coerce.number().int().positive().max(500).default(50),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
@@ -22,9 +26,9 @@ export interface AppConfig {
   port: number;
   moviesDbPath: string;
   ratingsDbPath: string;
+  /** Undefined when ratings are disabled. */
+  ratingsLinksPath: string | undefined;
   pageSize: number;
-  sqliteCacheKb: number;
-  ratingsEnabled: boolean;
   logLevel: string;
 }
 
@@ -40,9 +44,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: c.PORT,
     moviesDbPath: path.resolve(c.MOVIES_DB_PATH),
     ratingsDbPath: path.resolve(c.RATINGS_DB_PATH),
+    ratingsLinksPath: c.RATINGS_LINKS_PATH && path.resolve(c.RATINGS_LINKS_PATH),
     pageSize: c.PAGE_SIZE,
-    sqliteCacheKb: c.SQLITE_CACHE_KB,
-    ratingsEnabled: c.RATINGS_ENABLED,
     logLevel: c.LOG_LEVEL,
   };
 }

@@ -14,6 +14,7 @@ describe("toMoney", () => {
 describe("toMovieSummary", () => {
   it("includes only list columns", () => {
     expect(toMovieSummary(makeMovie())).toEqual({
+      movieId: 5,
       imdbId: "tt0113101",
       title: "Four Rooms",
       genres: ["Crime", "Comedy"],

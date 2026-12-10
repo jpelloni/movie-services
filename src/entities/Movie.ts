@@ -12,8 +12,9 @@ export class Movie {
   @PrimaryColumn({ type: "integer" })
   movieId!: number;
 
-  @Column({ type: "text" })
-  imdbId!: string;
+  // 17 source rows have a blank imdbId.
+  @Column({ type: "text", transformer: nullableStringTransformer })
+  imdbId!: string | null;
 
   @Column({ type: "text" })
   title!: string;

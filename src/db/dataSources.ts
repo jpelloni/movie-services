@@ -1,30 +1,53 @@
+import type Database from "better-sqlite3";
 import { DataSource } from "typeorm";
 import { Movie } from "../entities/Movie.js";
 import { Rating } from "../entities/Rating.js";
+import { loadInto } from "./inMemoryCopy.js";
 
-export interface SqliteOptions {
-  path: string;
-  /** SQLite page cache size in KiB (0 keeps the SQLite default). */
-  cacheKb?: number;
-}
-
-function readOnlySqlite({ path, cacheKb = 0 }: SqliteOptions, entities: Function[]): DataSource {
+/**
+ * Each source file is copied into an in-memory SQLite database at startup and indexed there.
+ * The provided files have no indexes and are never modified; without indexes every filter is a
+ * synchronous full scan on the event loop. The copies are sealed with `query_only` once loaded
+ * (see sealReadOnly).
+ */
+function inMemoryCopyOf(sourcePath: string, entities: Function[], label: string, setupSql: string[]): DataSource {
   return new DataSource({
     type: "better-sqlite3",
-    database: path,
-    readonly: true,
-    fileMustExist: true,
+    database: ":memory:",
     synchronize: false,
     migrationsRun: false,
     entities,
-    // The source DBs have no indexes, so filters are table scans; a large page cache keeps
-    // them in memory after the first read instead of hitting disk on every request.
-    prepareDatabase: (db: { pragma(sql: string): unknown }) => {
-      if (cacheKb > 0) db.pragma(`cache_size = -${Math.floor(cacheKb)}`);
-    },
+    prepareDatabase: (db: Database.Database) => loadInto(db, { sourcePath, entities, label, setupSql }),
   });
 }
 
-/** The movies and ratings live in separate SQLite files, so each gets its own DataSource. */
-export const createMoviesDataSource = (opts: SqliteOptions) => readOnlySqlite(opts, [Movie]);
-export const createRatingsDataSource = (opts: SqliteOptions) => readOnlySqlite(opts, [Rating]);
+export const createMoviesDataSource = (path: string) =>
+  inMemoryCopyOf(path, [Movie], `movies database (${path})`, [
+    "CREATE INDEX movies_release_date ON movies (releaseDate, movieId)",
+    // Normalised genre table so genre filters are index lookups instead of per-row JSON parsing.
+    `CREATE TABLE movie_genres (
+       genre TEXT NOT NULL COLLATE NOCASE,
+       movieId INTEGER NOT NULL,
+       PRIMARY KEY (genre, movieId)
+     ) WITHOUT ROWID`,
+    `INSERT OR IGNORE INTO movie_genres (genre, movieId)
+       SELECT json_extract(g.value, '$.name'), m.movieId
+       FROM movies m, json_each(m.genres) g
+       WHERE json_valid(m.genres) AND json_extract(g.value, '$.name') IS NOT NULL`,
+  ]);
+
+export const createRatingsDataSource = (path: string) =>
+  inMemoryCopyOf(path, [Rating], `ratings database (${path})`, [
+    "CREATE INDEX ratings_movie ON ratings (movieId, rating)",
+    // Filled at startup from a verified MovieLens links file (see src/ratings/links.ts).
+    `CREATE TABLE movie_links (
+       tmdbId INTEGER NOT NULL,
+       movieLensId INTEGER NOT NULL,
+       PRIMARY KEY (tmdbId, movieLensId)
+     ) WITHOUT ROWID`,
+  ]);
+
+/** Makes the connection reject writes from here on. */
+export async function sealReadOnly(ds: DataSource): Promise<void> {
+  await ds.query("PRAGMA query_only = ON");
+}

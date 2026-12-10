@@ -22,7 +22,9 @@ export class TypeOrmRatingRepository implements RatingRepository {
       .createQueryBuilder("r")
       .select("AVG(r.rating)", "average")
       .addSelect("COUNT(*)", "count")
-      .where("r.movieId = :movieId", { movieId })
+      // ratings.movieId is a MovieLens ID; movie_links maps it to the catalog's TMDB movieId.
+      .innerJoin("movie_links", "l", "l.movieLensId = r.movieId")
+      .where("l.tmdbId = :movieId", { movieId })
       .getRawOne<{ average: number | null; count: number }>();
     return { average: raw?.average ?? null, count: Number(raw?.count ?? 0) };
   }
