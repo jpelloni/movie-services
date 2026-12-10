@@ -245,6 +245,18 @@ export const openApiDocument = {
         properties: {
           status: { type: "string", const: "ready" },
           ratings: { type: "string", enum: ["enabled", "disabled"] },
+          ratingsCoverage: {
+            type: "object",
+            description:
+              "Present when ratings are enabled. Counts distinct rated MovieLens IDs and how many of them were linked to a catalog movie or had their link rejected.",
+            required: ["ratedMovies", "linked", "rejected"],
+            additionalProperties: false,
+            properties: {
+              ratedMovies: { type: "integer", minimum: 0, example: 9066 },
+              linked: { type: "integer", minimum: 1, example: 9025 },
+              rejected: { type: "integer", minimum: 0, example: 41 },
+            },
+          },
         },
       },
       NotReady: {

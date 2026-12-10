@@ -1,12 +1,12 @@
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataSource } from "typeorm";
-import { loadConfig } from "../../src/config/index.js";
 import { createContainer } from "../../src/container.js";
 import { createMoviesDataSource, sealReadOnly } from "../../src/db/dataSources.js";
+import { testConfig } from "../helpers/testConfig.js";
 
 const config = (env: Record<string, string> = {}) =>
-  loadConfig({ ...process.env, LOG_LEVEL: "silent", RATINGS_LINKS_PATH: "", ...env });
+  testConfig(env);
 
 afterEach(() => vi.restoreAllMocks());
 

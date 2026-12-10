@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { childProcessEnv } from "../helpers/testConfig.js";
 
 // Exercises the real entrypoint as a child process.
 const children: ChildProcess[] = [];
@@ -8,7 +9,7 @@ afterEach(() => children.splice(0).forEach((c) => c.kill("SIGKILL")));
 
 function startServer(port: number) {
   const child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
-    env: { ...process.env, PORT: String(port), LOG_LEVEL: "info", RATINGS_LINKS_PATH: "" },
+    env: childProcessEnv({ PORT: String(port), LOG_LEVEL: "info" }),
   });
   children.push(child);
   let output = "";

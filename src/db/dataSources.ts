@@ -39,12 +39,13 @@ export const createMoviesDataSource = (path: string) =>
 export const createRatingsDataSource = (path: string) =>
   inMemoryCopyOf(path, [Rating], `ratings database (${path})`, [
     "CREATE INDEX ratings_movie ON ratings (movieId, rating)",
-    // Filled at startup from a verified MovieLens links file (see src/ratings/links.ts).
+    // Filled at startup from a verified MovieLens links file (see src/ratings/links.ts). Keyed on
+    // movieLensId so one MovieLens ID can never attach its ratings to more than one film.
     `CREATE TABLE movie_links (
-       tmdbId INTEGER NOT NULL,
-       movieLensId INTEGER NOT NULL,
-       PRIMARY KEY (tmdbId, movieLensId)
-     ) WITHOUT ROWID`,
+       movieLensId INTEGER PRIMARY KEY,
+       tmdbId INTEGER NOT NULL
+     )`,
+    "CREATE INDEX movie_links_tmdb ON movie_links (tmdbId, movieLensId)",
   ]);
 
 /** Makes the connection reject writes from here on. */
