@@ -1,3 +1,5 @@
+import { MAX_PAGE } from "./validation/schemas.js";
+
 /**
  * OpenAPI 3.1 description of the Movie API.
  * Kept in sync with the implementation by tests/integration/openapi.test.ts, which validates
@@ -18,7 +20,7 @@ const pageParam = {
   name: "page",
   in: "query",
   description: "1-based page number. Pages hold `PAGE_SIZE` movies (50 by default).",
-  schema: { type: "integer", minimum: 1, default: 1 },
+  schema: { type: "integer", minimum: 1, maximum: MAX_PAGE, default: 1 },
 };
 
 export const openApiDocument = {
@@ -28,8 +30,9 @@ export const openApiDocument = {
     version: "1.0.0",
     description:
       "Read-only API over the movies and ratings SQLite databases.\n\n" +
-      "**Ratings:** `averageRating` is `null` and `ratingCount` is 0 unless the server runs with " +
-      "`RATINGS_ENABLED=true`. The ratings data uses MovieLens IDs that do not match the movie IDs.",
+      "**Ratings:** the ratings data is keyed by MovieLens IDs, so it is joined to movies through a " +
+      "MovieLens links file (`RATINGS_LINKS_PATH`). Without one, `averageRating` is `null` and " +
+      "`ratingCount` is 0.",
   },
   servers: [{ url: "/" }],
   tags: [{ name: "Movies" }, { name: "Operations" }],
@@ -50,7 +53,14 @@ export const openApiDocument = {
         operationId: "getMovie",
         summary: "Get movie details",
         parameters: [
-          { name: "movieId", in: "path", required: true, schema: { type: "integer", minimum: 1 }, example: 5 },
+          {
+            name: "movieId",
+            in: "path",
+            required: true,
+            description: "The `movieId` from a list response.",
+            schema: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+            example: 680,
+          },
         ],
         responses: {
           "200": { description: "Movie details", content: json(ref("MovieDetails")) },
@@ -104,7 +114,20 @@ export const openApiDocument = {
         tags: ["Operations"],
         operationId: "health",
         summary: "Liveness check",
+        description: "Reports that the process is running. Does not touch the databases.",
         responses: { "200": { description: "Service is up", content: json(ref("Health")) } },
+      },
+    },
+    "/ready": {
+      get: {
+        tags: ["Operations"],
+        operationId: "ready",
+        summary: "Readiness check",
+        description: "Reports whether the databases can serve queries. Use this to gate traffic.",
+        responses: {
+          "200": { description: "Ready to serve traffic", content: json(ref("Ready")) },
+          "503": { description: "Not ready", content: json(ref("NotReady")) },
+        },
       },
     },
   },
@@ -122,10 +145,11 @@ export const openApiDocument = {
       },
       MovieSummary: {
         type: "object",
-        required: ["imdbId", "title", "genres", "releaseDate", "budget"],
+        required: ["movieId", "imdbId", "title", "genres", "releaseDate", "budget"],
         additionalProperties: false,
         properties: {
-          imdbId: { type: "string", example: "tt0113101" },
+          movieId: { type: "integer", description: "Use with GET /movies/{movieId}.", example: 5 },
+          imdbId: { ...nullable({ type: "string", example: "tt0113101" }), description: "`null` when blank in the source." },
           title: { type: "string", example: "Four Rooms" },
           genres: { type: "array", items: { type: "string" }, example: ["Crime", "Comedy"] },
           releaseDate: nullable({ type: "string", format: "date", example: "1995-12-09" }),
@@ -151,7 +175,7 @@ export const openApiDocument = {
         additionalProperties: false,
         properties: {
           movieId: { type: "integer", example: 5 },
-          imdbId: { type: "string" },
+          imdbId: nullable({ type: "string" }),
           title: { type: "string" },
           genres: { type: "array", items: { type: "string" } },
           releaseDate: nullable({ type: "string", format: "date" }),
@@ -160,7 +184,7 @@ export const openApiDocument = {
           runtime: { ...nullable({ type: "number" }), description: "Minutes." },
           averageRating: {
             ...nullable({ type: "number", minimum: 0, maximum: 5 }),
-            description: "Mean rating rounded to 2 decimals; `null` when unrated or ratings are disabled.",
+            description: "Mean rating rounded to 2 decimals; `null` when unrated or ratings are not linked.",
           },
           ratingCount: { type: "integer", minimum: 0 },
           originalLanguage: {
@@ -214,6 +238,19 @@ export const openApiDocument = {
             },
           },
         },
+      },
+      Ready: {
+        type: "object",
+        required: ["status", "ratings"],
+        properties: {
+          status: { type: "string", const: "ready" },
+          ratings: { type: "string", enum: ["enabled", "disabled"] },
+        },
+      },
+      NotReady: {
+        type: "object",
+        required: ["status"],
+        properties: { status: { type: "string", const: "unavailable" } },
       },
       Health: {
         type: "object",

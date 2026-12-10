@@ -1,15 +1,22 @@
 import { z } from "zod";
 import { ValidationError } from "../errors/HttpError.js";
 
-/** Strict decimal positive integer (rejects "0x10", "1e2", " 5", "05"). */
-const positiveIntString = (name: string) =>
+/** Largest page accepted; keeps (page - 1) * PAGE_SIZE far inside the safe-integer range. */
+export const MAX_PAGE = 100_000;
+
+/**
+ * Strict decimal positive integer (rejects "0x10", "1e2", " 5", "05") that stays exact as a
+ * JavaScript number: values above `max` (at most Number.MAX_SAFE_INTEGER) are rejected.
+ */
+const positiveIntString = (name: string, max = Number.MAX_SAFE_INTEGER) =>
   z
     .string()
     .regex(/^[1-9]\d{0,15}$/, `${name} must be a positive integer`)
-    .transform(Number);
+    .transform(Number)
+    .pipe(z.number().int().max(max, `${name} must be at most ${max}`));
 
 export const pageQuery = z.object({
-  page: positiveIntString("page").default(1),
+  page: positiveIntString("page", MAX_PAGE).default(1),
 });
 
 export const yearListQuery = pageQuery.extend({

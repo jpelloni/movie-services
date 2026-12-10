@@ -7,7 +7,7 @@ import { type Container, createContainer } from "../../src/container.js";
 let container: Container;
 const api = () => request(container.app);
 const testConfig = (env: Record<string, string> = {}) =>
-  loadConfig({ ...process.env, LOG_LEVEL: "silent", RATINGS_ENABLED: "false", ...env });
+  loadConfig({ ...process.env, LOG_LEVEL: "silent", RATINGS_LINKS_PATH: "", ...env });
 
 beforeAll(async () => {
   container = await createContainer(testConfig());
@@ -16,7 +16,7 @@ afterAll(async () => {
   await container?.close();
 });
 
-const LIST_KEYS = ["budget", "genres", "imdbId", "releaseDate", "title"];
+const LIST_KEYS = ["budget", "genres", "imdbId", "movieId", "releaseDate", "title"];
 
 describe("GET /health", () => {
   it("reports ok", async () => {
@@ -38,12 +38,17 @@ describe("GET /movies", () => {
     expect(p2.body.data[0].imdbId).not.toBe(p1.body.data[0].imdbId);
   });
 
+  it("accepts the maximum page", async () => {
+    const res = await api().get("/movies?page=100000").expect(200);
+    expect(res.body.data).toEqual([]);
+  });
+
   it("returns an empty page past the end", async () => {
     const res = await api().get("/movies?page=10000").expect(200);
     expect(res.body.data).toEqual([]);
   });
 
-  it.each(["0", "-1", "abc", "1.5", "1e3", "0x2", "", "%201"])("rejects page=%s", async (page) => {
+  it.each(["0", "-1", "abc", "1.5", "1e3", "0x2", "", "%201", "100001", "9007199254740993"])("rejects page=%s", async (page) => {
     const res = await api().get(`/movies?page=${page}`).expect(400);
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
   });
@@ -64,7 +69,20 @@ describe("GET /movies/:movieId", () => {
     }
   });
 
-  it("returns null ratings while ratings are disabled (ids are not linkable)", async () => {
+  it("links every list item to its details", async () => {
+    const list = await api().get("/movies").expect(200);
+    for (const item of list.body.data.slice(0, 5)) {
+      const details = await api().get(`/movies/${item.movieId}`).expect(200);
+      expect(details.body).toMatchObject(item);
+    }
+  });
+
+  it("returns null for blank IMDb IDs", async () => {
+    const res = await api().get("/movies/genre/drama?page=1").expect(200);
+    expect(res.body.data.every((m: { imdbId: unknown }) => m.imdbId === null || /^tt\d+$/.test(m.imdbId as string))).toBe(true);
+  });
+
+  it("returns null ratings when no links file is configured", async () => {
     const res = await api().get("/movies/296").expect(200);
     expect(res.body).toMatchObject({ averageRating: null, ratingCount: 0 });
   });
@@ -84,7 +102,8 @@ describe("GET /movies/:movieId", () => {
     expect(res.body.error.code).toBe("NOT_FOUND");
   });
 
-  it.each(["abc", "0x10", "1e2", "05", "%20", "0"])("returns 400 for movieId=%s", async (id) => {
+  it.each(["abc", "0x10", "1e2", "05", "%20", "0", "9007199254740992", "9007199254740993", "99999999999999999"])(
+    "returns 400 for movieId=%s", async (id) => {
     const res = await api().get(`/movies/${id}`).expect(400);
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
   });
@@ -149,19 +168,6 @@ describe("malformed requests", () => {
   it("returns 400 (not 500) for an undecodable path parameter", async () => {
     const res = await api().get("/movies/genre/%E0%A4%A").expect(400);
     expect(res.body.error.code).toBe("BAD_REQUEST");
-  });
-});
-
-describe("ratings enabled", () => {
-  it("pulls the average rating from the ratings database", async () => {
-    const withRatings = await createContainer(testConfig({ RATINGS_ENABLED: "true" }));
-    try {
-      const res = await request(withRatings.app).get("/movies/296").expect(200);
-      expect(res.body.ratingCount).toBeGreaterThan(0);
-      expect(res.body.averageRating).toBeGreaterThan(0);
-    } finally {
-      await withRatings.close();
-    }
   });
 });
 

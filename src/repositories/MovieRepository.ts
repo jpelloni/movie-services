@@ -26,25 +26,23 @@ export class TypeOrmMovieRepository implements MovieRepository {
   }
 
   findByYear(year: number, order: SortOrder, page: PageRequest): Promise<PagedRows<Movie>> {
-    // releaseDate is ISO text (YYYY-MM-DD); match on the zero-padded year prefix.
+    // releaseDate is ISO text (YYYY-MM-DD), so an inclusive string range is exact and uses the
+    // (releaseDate, movieId) index for both filtering and ordering.
+    const y = String(year).padStart(4, "0");
     const direction = order === "desc" ? "DESC" : "ASC";
     const qb = this.repo
       .createQueryBuilder("movie")
-      .where("substr(movie.releaseDate, 1, 5) = :prefix", { prefix: `${String(year).padStart(4, "0")}-` })
+      .where("movie.releaseDate BETWEEN :from AND :to", { from: `${y}-01-01`, to: `${y}-12-31` })
       .orderBy("movie.releaseDate", direction)
       .addOrderBy("movie.movieId", direction);
     return this.paginate(qb, page);
   }
 
   findByGenre(genre: string, page: PageRequest): Promise<PagedRows<Movie>> {
-    // genres is a JSON array of {id, name}; SQLite's JSON1 json_each lets us filter on it in SQL.
+    // movie_genres is a case-insensitive (genre, movieId) index built at startup from movies.genres.
     const qb = this.repo
       .createQueryBuilder("movie")
-      .where(
-        "json_valid(movie.genres) AND EXISTS (SELECT 1 FROM json_each(movie.genres) g " +
-          "WHERE json_extract(g.value, '$.name') = :genre COLLATE NOCASE)",
-        { genre },
-      )
+      .where("movie.movieId IN (SELECT g.movieId FROM movie_genres g WHERE g.genre = :genre)", { genre })
       .orderBy("movie.movieId", "ASC");
     return this.paginate(qb, page);
   }

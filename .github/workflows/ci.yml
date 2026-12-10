@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported range in package.json "engines": the oldest allowed 24.x and the pinned runtime (.nvmrc).
+        node: ["24.11.0", "26"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --engine-strict
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:coverage
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t movie-services .
+      - name: Smoke test
+        run: |
+          docker run -d --name api -p 3000:3000 -v "$PWD/db:/data:ro" movie-services
+          for i in $(seq 1 30); do curl -fs localhost:3000/ready && break; sleep 1; done
+          curl -fs localhost:3000/movies/680 | grep -q '"title":"Pulp Fiction"'
+          docker stop api
