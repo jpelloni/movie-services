@@ -2,8 +2,8 @@ import { Writable } from "node:stream";
 import { pino } from "pino";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadConfig } from "../../src/config/index.js";
 import { type Container, createContainer } from "../../src/container.js";
+import { testConfig } from "../helpers/testConfig.js";
 
 const lines: string[] = [];
 const sink = new Writable({
@@ -15,7 +15,7 @@ const sink = new Writable({
 
 let container: Container;
 beforeAll(async () => {
-  container = await createContainer(loadConfig({ ...process.env, RATINGS_LINKS_PATH: "" }), {
+  container = await createContainer(testConfig({ LOG_LEVEL: "info" }), {
     logger: pino({ level: "info" }, sink),
   });
 });

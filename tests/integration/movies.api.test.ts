@@ -1,13 +1,11 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadConfig } from "../../src/config/index.js";
 import { type Container, createContainer } from "../../src/container.js";
+import { testConfig } from "../helpers/testConfig.js";
 
 // Runs against the real (read-only) SQLite databases in db/.
 let container: Container;
 const api = () => request(container.app);
-const testConfig = (env: Record<string, string> = {}) =>
-  loadConfig({ ...process.env, LOG_LEVEL: "silent", RATINGS_LINKS_PATH: "", ...env });
 
 beforeAll(async () => {
   container = await createContainer(testConfig());

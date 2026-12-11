@@ -3,16 +3,16 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import * as addFormatsModule from "ajv-formats";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadConfig } from "../../src/config/index.js";
 import { type Container, createContainer } from "../../src/container.js";
 import { openApiDocument } from "../../src/http/openapi.js";
+import { testConfig } from "../helpers/testConfig.js";
 
 // ajv-formats is CommonJS; normalise the default export under ESM interop.
 const addFormats = addFormatsModule.default.default ?? addFormatsModule.default;
 
 let container: Container;
 beforeAll(async () => {
-  container = await createContainer(loadConfig({ ...process.env, LOG_LEVEL: "silent", RATINGS_LINKS_PATH: "" }));
+  container = await createContainer(testConfig());
 });
 afterAll(async () => {
   await container?.close();

@@ -127,7 +127,9 @@ Errors look like `{ error: { code, message, details? } }` with status 400 or 404
 
 Ratings are therefore joined through a MovieLens links file (`movieId,imdbId,tmdbId`) set with `RATINGS_LINKS_PATH`. It must come from the same release as the ratings data. The bundled 100,004 ratings appear to be the `ratings_small.csv` that pairs with `links_small.csv` in Kaggle's "The Movies Dataset". At startup the API:
 - refuses to start if any rated MovieLens ID has no link, which means the file is from a different release;
-- drops any link whose IMDb ID disagrees with the catalog entry for its TMDB ID, and logs how many it dropped.
+- refuses to start if the file lists a MovieLens ID more than once, since its ratings would then be attributed to several films;
+- drops any link whose IMDb ID disagrees with the catalog entry for its TMDB ID, and refuses to start if that leaves no rated movie linked;
+- reports coverage (rated movies, linked, rejected) in the startup log and in `GET /ready` as `ratingsCoverage`.
 
 Without `RATINGS_LINKS_PATH`, `averageRating` is `null` and `ratingCount` is 0. No links file is bundled, so the ratings acceptance criterion is met only once one is supplied.
 
