@@ -7,7 +7,9 @@
       "version": "26"
     },
     "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
-    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {
+      "moby": false
+    }
   },
   "forwardPorts": [3000],
   "customizations": {
@@ -23,5 +25,5 @@
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
   },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y sqlite3 && sudo mkdir -p /home/vscode/.claude && sudo chown -R vscode:vscode /home/vscode/.claude"
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y sqlite3 && sudo mkdir -p /home/vscode/.claude && sudo chown -R vscode:vscode /home/vscode/.claude && npx -y playwright@1.66.0 install --with-deps chromium"
 }

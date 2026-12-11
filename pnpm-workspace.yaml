@@ -1,0 +1,5 @@
+allowBuilds:
+  '@scarf/scarf': false
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@types/node@26.6.12'
